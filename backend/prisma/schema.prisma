@@ -1,0 +1,423 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  phone        String?
+  role         String   @default("STUDENT") // STUDENT | LANDLORD | ADMIN
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  studentProfile        StudentProfile?
+  landlordProfile       LandlordProfile?
+  pgListings            PgListing[]          @relation("LandlordPGs")
+  uploadedDocuments     SafetyDocument[]     @relation("UploadedDocuments")
+  verifiedDocuments     SafetyDocument[]     @relation("VerifiedDocuments")
+  verificationRecords   VerificationRecord[]
+  studentAgreements     RentalAgreement[]    @relation("StudentAgreements")
+  landlordAgreements    RentalAgreement[]    @relation("LandlordAgreements")
+  studentDeposits       Deposit[]            @relation("StudentDeposits")
+  landlordDeposits      Deposit[]            @relation("LandlordDeposits")
+  depositApprovals      DepositApproval[]
+  depositTransactions   DepositTransaction[]
+  reviews               Review[]
+  complaints            Complaint[]
+  emergencyAlerts       EmergencyAlert[]     @relation("UserEmergencyAlerts")
+  acknowledgedAlerts    EmergencyAlert[]     @relation("AcknowledgedAlerts")
+  emergencyContacts     EmergencyContact[]
+  utilityRecords        UtilityRecord[]
+  hygienePolls          HygienePoll[]
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+}
+
+model StudentProfile {
+  id                         String   @id @default(cuid())
+  userId                     String   @unique
+  user                       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  collegeName                String?
+  institutionalEmail         String?
+  institutionalEmailVerified Boolean  @default(false)
+  course                     String?
+  yearOfStudy                String?
+  hometown                   String?
+  guardianName               String?
+  guardianPhone              String?
+  currentPgId                String?
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+}
+
+model LandlordProfile {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  governmentIdType String?
+  governmentIdRef  String?
+  kycStatus        String   @default("PENDING") // PENDING | VERIFIED | REJECTED
+  address          String?
+  emergencyPhone   String?
+  bio              String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model PgListing {
+  id                      String    @id @default(cuid())
+  landlordId              String
+  landlord                User      @relation("LandlordPGs", fields: [landlordId], references: [id], onDelete: Cascade)
+  name                    String
+  area                    String    // e.g., Satya Niketan, Lajpat Nagar III, Mukherjee Nagar, Laxmi Nagar
+  address                 String
+  landmark                String?
+  latitude                Float?
+  longitude               Float?
+  genderPolicy            String    @default("CO_ED") // BOYS | GIRLS | CO_ED
+  description             String
+  monthlyRentMin          Int
+  monthlyRentMax          Int
+  securityDeposit         Int
+  noticePeriodDays        Int       @default(30)
+  leaseTermMonths         Int       @default(6)
+  depositRefundConditions String
+  mealsIncluded           Boolean   @default(true)
+  hasBasement             Boolean   @default(false)
+  emergencyExitCount      Int       @default(1)
+  curfewPolicy            String    @default("No strict curfew")
+  photoUrl                String?
+  verificationStatus      String    @default("UNVERIFIED") // UNVERIFIED | PARTIALLY_VERIFIED | VERIFIED | SUSPENDED
+  safetyScore             Int       @default(0) // 0 - 100
+  ecoScore                Int       @default(0) // 0 - 100
+  ecoBadgeEligible        Boolean   @default(false)
+  averageRating           Float     @default(0)
+  reviewCount             Int       @default(0)
+  isPilotFreeListing      Boolean   @default(true)
+  lastVerifiedAt          DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  rooms               PgRoom[]
+  safetyDocuments     SafetyDocument[]
+  verificationRecords VerificationRecord[]
+  safetyScoreRecord   SafetyScore?
+  agreements          RentalAgreement[]
+  deposits            Deposit[]
+  reviews             Review[]
+  complaints          Complaint[]
+  emergencyAlerts     EmergencyAlert[]
+  utilityRecords      UtilityRecord[]
+  hygienePolls        HygienePoll[]
+}
+
+model PgRoom {
+  id              String   @id @default(cuid())
+  pgId            String
+  pg              PgListing @relation(fields: [pgId], references: [id], onDelete: Cascade)
+  roomNumber      String
+  sharingType     String   // SINGLE | DOUBLE | TRIPLE
+  monthlyRent     Int
+  securityDeposit Int
+  totalBeds       Int      @default(2)
+  availableBeds   Int      @default(1)
+  floorNumber     Int      @default(1)
+  hasWindow       Boolean  @default(true)
+  hasVentilation  Boolean  @default(true)
+  amenitiesJson   String   @default("[]")
+  isAvailable     Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  agreements RentalAgreement[]
+}
+
+model SafetyDocument {
+  id               String    @id @default(cuid())
+  pgId             String
+  pg               PgListing @relation(fields: [pgId], references: [id], onDelete: Cascade)
+  uploadedById     String
+  uploadedBy       User      @relation("UploadedDocuments", fields: [uploadedById], references: [id])
+  docType          String    // FIRE_NOC | STRUCTURAL_STABILITY | SANCTIONED_BUILDING_PLAN | ELECTRICITY_CONNECTION | WATER_SUPPLY_DOC | OTHER
+  title            String
+  issuerName       String?
+  referenceNumber  String?
+  fileUrl          String
+  originalFileName String
+  mimeType         String
+  fileSize         Int
+  status           String    @default("PENDING") // PENDING | UNDER_REVIEW | VERIFIED | REJECTED | RESUBMISSION_REQUIRED | EXPIRED
+  aiFlagged        Boolean   @default(false)
+  aiRiskLevel      String    @default("LOW") // LOW | MEDIUM | HIGH
+  aiFlagsJson      String    @default("[]")
+  aiSummary        String?
+  verifierId       String?
+  verifier         User?     @relation("VerifiedDocuments", fields: [verifierId], references: [id])
+  verifierNotes    String?
+  issuedAt         DateTime?
+  expiresAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  verificationRecords VerificationRecord[]
+}
+
+model VerificationRecord {
+  id                  String         @id @default(cuid())
+  documentId          String
+  document            SafetyDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  pgId                String
+  pg                  PgListing      @relation(fields: [pgId], references: [id], onDelete: Cascade)
+  reviewerId          String
+  reviewer            User           @relation(fields: [reviewerId], references: [id])
+  action              String         // SUBMITTED | AI_PRECHECK | UNDER_REVIEW | APPROVED | REJECTED | RESUBMISSION_REQUESTED | EXPIRED
+  previousStatus      String?
+  newStatus           String
+  notes               String?
+  aiFlagsSnapshotJson String?
+  createdAt           DateTime       @default(now())
+}
+
+model SafetyScore {
+  id                  String    @id @default(cuid())
+  pgId                String    @unique
+  pg                  PgListing @relation(fields: [pgId], references: [id], onDelete: Cascade)
+  totalScore          Int       @default(0)
+  fireNocPoints       Int       @default(0) // Max 30
+  structuralPoints    Int       @default(0) // Max 25
+  buildingPlanPoints  Int       @default(0) // Max 15
+  electricityPoints   Int       @default(0) // Max 15
+  waterPoints         Int       @default(0) // Max 15
+  isOfficiallySafe    Boolean   @default(false) // Only true when core docs human-verified & score >= 70
+  breakdownJson       String    @default("{}")
+  calculatedAt        DateTime  @default(now())
+}
+
+model RentalAgreement {
+  id                       String    @id @default(cuid())
+  pgId                     String
+  pg                       PgListing @relation(fields: [pgId], references: [id], onDelete: Cascade)
+  roomId                   String?
+  room                     PgRoom?   @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  studentId                String
+  student                  User      @relation("StudentAgreements", fields: [studentId], references: [id])
+  landlordId               String
+  landlord                 User      @relation("LandlordAgreements", fields: [landlordId], references: [id])
+  monthlyRent              Int
+  securityDeposit          Int
+  noticePeriodDays         Int       @default(30)
+  leaseTermMonths          Int       @default(6)
+  startDate                DateTime
+  endDate                  DateTime?
+  status                   String    @default("ACTIVE") // PENDING_CONFIRMATION | ACTIVE | EXIT_REQUESTED | COMPLETED | DISPUTED
+  leaseDocumentUrl         String?
+  studentVerifiedForReview Boolean   @default(true)
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  deposit Deposit?
+}
+
+model Deposit {
+  id                       String          @id @default(cuid())
+  agreementId              String          @unique
+  agreement                RentalAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  pgId                     String
+  pg                       PgListing       @relation(fields: [pgId], references: [id], onDelete: Cascade)
+  studentId                String
+  student                  User            @relation("StudentDeposits", fields: [studentId], references: [id])
+  landlordId               String
+  landlord                 User            @relation("LandlordDeposits", fields: [landlordId], references: [id])
+  amount                   Int
+  status                   String          @default("RECORDED") // RECORDED | ACTIVE_TRACKED | RELEASE_REQUESTED | PARTIALLY_APPROVED | RELEASED | DISPUTED
+  requestedDeductionAmount Int             @default(0)
+  deductionReason          String?
+  custodyNote              String          @default("Tracked via 3-party transparent approval prototype (no live banking escrow)")
+  releaseRequestedAt       DateTime?
+  releasedAt               DateTime?
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+
+  approvals    DepositApproval[]
+  transactions DepositTransaction[]
+}
+
+model DepositApproval {
+  id         String    @id @default(cuid())
+  depositId  String
+  deposit    Deposit   @relation(fields: [depositId], references: [id], onDelete: Cascade)
+  partyRole  String    // STUDENT | LANDLORD | UNION_REP
+  approverId String?
+  approver   User?     @relation(fields: [approverId], references: [id])
+  decision   String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  comment    String?
+  signedAt   DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([depositId, partyRole])
+}
+
+model DepositTransaction {
+  id        String   @id @default(cuid())
+  depositId String
+  deposit   Deposit  @relation(fields: [depositId], references: [id], onDelete: Cascade)
+  actorId   String
+  actor     User     @relation(fields: [actorId], references: [id])
+  eventType String   // DEPOSIT_RECORDED | RELEASE_REQUESTED | PARTY_APPROVED | PARTY_REJECTED | DISPUTE_FLAGGED | DEPOSIT_RELEASED
+  amount    Int
+  notes     String
+  createdAt DateTime @default(now())
+}
+
+model Review {
+  id                           String    @id @default(cuid())
+  pgId                         String
+  pg                           PgListing @relation(fields: [pgId], references: [id], onDelete: Cascade)
+  studentId                    String
+  student                      User      @relation(fields: [studentId], references: [id])
+  verificationMethod           String    // INSTITUTIONAL_EMAIL | PAST_LEASE
+  collegeEmailUsed             String?
+  leaseProofUrl                String?
+  stayDurationText             String
+  stayVerifiedStatus           String    @default("PENDING") // PENDING | VERIFIED | REJECTED
+  overallRating                Int
+  cleanlinessRating            Int
+  safetyRating                 Int
+  landlordResponsivenessRating Int
+  comment                      String
+  isFlagged                    Boolean   @default(false)
+  flagCount                    Int       @default(0)
+  flagReason                   String?
+  moderationStatus             String    @default("VISIBLE") // VISIBLE | HIDDEN | REMOVED
+  createdAt                    DateTime  @default(now())
+  updatedAt                    DateTime  @updatedAt
+
+  @@unique([pgId, studentId])
+}
+
+model Complaint {
+  id               String    @id @default(cuid())
+  pgId             String
+  pg               PgListing @relation(fields: [pgId], references: [id], onDelete: Cascade)
+  reportedById     String
+  reportedBy       User      @relation(fields: [reportedById], references: [id])
+  category         String    // FIRE_HAZARD | STRUCTURAL_CRACK | ILLEGAL_BASEMENT_WORK | DEPOSIT_DISPUTE | HYGIENE_SANITATION | HARASSMENT_RETALIATION | UTILITY_FAILURE | OTHER
+  severity         String    @default("MEDIUM") // LOW | MEDIUM | HIGH | CRITICAL
+  title            String
+  description      String
+  evidenceUrl      String?
+  status           String    @default("OPEN") // OPEN | ACKNOWLEDGED | IN_PROGRESS | ESCALATED | RESOLVED | CLOSED
+  landlordResponse String?
+  adminNotes       String?
+  escalatedTo      String?
+  resolvedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model EmergencyAlert {
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation("UserEmergencyAlerts", fields: [userId], references: [id])
+  pgId                  String?
+  pg                    PgListing? @relation(fields: [pgId], references: [id], onDelete: SetNull)
+  alertType             String    // SOS_TRAPPED | FIRE_SMOKE | STRUCTURAL_DANGER | MEDICAL | HARASSMENT | OTHER
+  message               String
+  latitude              Float?
+  longitude             Float?
+  addressSnapshot       String?
+  connectivityMode      String    @default("ONLINE_SERVER") // ONLINE_SERVER | OFFLINE_QUEUED | BLE_MESH_PROTOTYPE
+  deliveryStatus        String    @default("DELIVERED_TO_SERVER") // DELIVERED_TO_SERVER | ACKNOWLEDGED | RESOLVED | QUEUED_OFFLINE
+  notifiedContactsCount Int       @default(0)
+  acknowledgedById      String?
+  acknowledgedBy        User?     @relation("AcknowledgedAlerts", fields: [acknowledgedById], references: [id])
+  acknowledgedAt        DateTime?
+  resolvedAt            DateTime?
+  createdAt             DateTime  @default(now())
+}
+
+model EmergencyContact {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  relation       String
+  phone          String
+  isTrustedPeer  Boolean  @default(false)
+  syncedFromDevice Boolean @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model UtilityRecord {
+  id               String    @id @default(cuid())
+  pgId             String
+  pg               PgListing @relation(fields: [pgId], references: [id], onDelete: Cascade)
+  submittedById    String
+  submittedBy      User      @relation(fields: [submittedById], references: [id])
+  recordType       String    // WATER_BILL | ELECTRICITY_BILL | ECO_WALKTHROUGH_VIDEO
+  billingMonth     String    // e.g., 2026-11
+  providerName     String    // Delhi Jal Board | BSES Rajdhani | TPDDL | Walkthrough Video
+  amountInr        Int?
+  unitsConsumed    Int?
+  fileUrl          String
+  originalFileName String
+  mimeType         String
+  status           String    @default("PENDING") // PENDING | VERIFIED | REJECTED
+  verifierNotes    String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model HygienePoll {
+  id                  String    @id @default(cuid())
+  pgId                String
+  pg                  PgListing @relation(fields: [pgId], references: [id], onDelete: Cascade)
+  studentId           String
+  student             User      @relation(fields: [studentId], references: [id])
+  weekKey             String    // e.g., 2026-W48
+  cleanlinessScore    Int       // 1-5
+  waterQualityScore   Int       // 1-5
+  kitchenHygieneScore Int       // 1-5
+  wasteDisposalScore  Int       // 1-5
+  overallClean        Boolean
+  comment             String?
+  createdAt           DateTime  @default(now())
+
+  @@unique([pgId, studentId, weekKey])
+}
+
+model Notification {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title             String
+  message           String
+  type              String   // VERIFICATION | DEPOSIT | COMPLAINT | EMERGENCY | REVIEW | ECO | EXPIRY_REMINDER
+  relatedEntityType String?
+  relatedEntityId   String?
+  isRead            Boolean  @default(false)
+  createdAt         DateTime @default(now())
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorId      String?
+  actor        User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorRole    String
+  action       String
+  entityType   String
+  entityId     String
+  summary      String
+  metadataJson String   @default("{}")
+  createdAt    DateTime @default(now())
+}

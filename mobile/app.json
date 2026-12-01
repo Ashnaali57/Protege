@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "PROTÉGÉ",
+    "slug": "protege-satya-niketan",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "protege",
+    "splash": {
+      "backgroundColor": "#1F4E3D"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "in.protege.housing",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Used to share your live coordinates during emergency SOS alerts.",
+        "NSBluetoothAlwaysUsageDescription": "Reserved for future peer-to-peer BLE mesh emergency relay support."
+      }
+    },
+    "android": {
+      "package": "in.protege.housing",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "BLUETOOTH_SCAN",
+        "BLUETOOTH_ADVERTISE",
+        "BLUETOOTH_CONNECT"
+      ]
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: protege-app
+    runtime: node
+    plan: free
+    buildCommand: cd backend && npm install && npx prisma generate && cd ../mobile && npm install && npx expo export --platform web
+    startCommand: cd backend && npm run start:prod
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: DATABASE_URL
+        value: file:./dev.db
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        value: "*"

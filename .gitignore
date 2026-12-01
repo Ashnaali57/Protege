@@ -1,0 +1,8 @@
+node_modules/
+.env
+.expo/
+.expo-temp/
+dist/
+prisma/dev.db
+prisma/dev.db-journal
+uploads/
